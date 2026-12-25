@@ -10,8 +10,9 @@ Chrome bookmarks, and import existing ones.
 - **Page capture**: when you save the page you are on, the extension sends its rendered text
   (and a cleaned copy of the main content) with the save, so pages behind a login or built by
   scripts are searchable. Only on an explicit save; can be turned off in the options.
-- **Auto-sync**: new Chrome bookmarks are saved to Fuze; removing one deletes it from Fuze (by
-  id, resolved from the exact URL) unless another Chrome bookmark still points at the page.
+- **Auto-sync**: new Chrome bookmarks are saved to Fuze; removing one deletes it from Fuze again,
+  unless another Chrome bookmark still points at the page. Only bookmarks that auto-sync itself
+  created are deleted; pages saved in Fuze any other way stay.
 - **Bulk import** of all Chrome bookmarks, in batches, from the options page.
 
 ## Signing in
