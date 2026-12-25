@@ -363,6 +363,13 @@ async function syncEnabled() {
   return autoSync && !chromeImporting && signedIn;
 }
 
+// Remembers which Fuze bookmarks auto-sync created: only those may be deleted along with the Chrome bookmark.
+// One the user saved in Fuze (perhaps with notes and tags) stays, even if Chrome had a bookmark of it too.
+// A key each, because several bookmarks can be created at once.
+async function syncedKey(bookmarkId) {
+  return `synced:${await getApiBase()}:${bookmarkId}`;
+}
+
 chrome.bookmarks.onCreated.addListener((id, node) => {
   (async () => {
     if (!node.url || !isSaveableUrl(node.url) || !(await syncEnabled())) return;
@@ -373,7 +380,9 @@ chrome.bookmarks.onCreated.addListener((id, node) => {
     }
     const title = node.title || node.url;
     const result = await saveBookmark({ url: node.url, title, category });
-    if (!result.wasDuplicate) notify('Saved to Fuze', title);
+    if (result.wasDuplicate) return;
+    if (result.bookmarkId) await chrome.storage.local.set({ [await syncedKey(result.bookmarkId)]: true });
+    notify('Saved to Fuze', title);
   })().catch((error) => notify('Could not save to Fuze', describeError(error)));
 });
 
@@ -388,8 +397,11 @@ chrome.bookmarks.onRemoved.addListener((id, removeInfo) => {
     if (lookup.status === 404) return; // never saved to Fuze, or already removed there
     if (!lookup.ok) throw new Error(`Lookup failed (HTTP ${lookup.status})`);
     const { bookmark } = await lookup.json();
+    const key = await syncedKey(bookmark.id);
+    if (!(await chrome.storage.local.get(key))[key]) return;
     const res = await session.apiFetch(`/api/bookmarks/${encodeURIComponent(bookmark.id)}`, { method: 'DELETE' });
     if (!res.ok && res.status !== 404) throw new Error(`Delete failed (HTTP ${res.status})`);
+    await chrome.storage.local.remove(key);
     notify('Removed from Fuze', node.title || node.url);
   })().catch((error) => notify('Could not remove from Fuze', describeError(error)));
 });
