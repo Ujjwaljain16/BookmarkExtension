@@ -2,69 +2,73 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
   <title>Fuze Web Clipper</title>
-  <link rel="stylesheet" type="text/css" href="popup.css">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="header">
-    <svg class="logo" width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="url(#fuzeGradient)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="url(#fuzeGradient)"/>
-      <defs>
-        <linearGradient id="fuzeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" style="stop-color:#4DD0E1;stop-opacity:1" />
-          <stop offset="50%" style="stop-color:#14B8A6;stop-opacity:1" />
-          <stop offset="100%" style="stop-color:#10B981;stop-opacity:1" />
-        </linearGradient>
-      </defs>
-    </svg>
-    <h1>Fuze Web Clipper</h1>
-  </div>
+  <header class="bar">
+    <span class="brand">
+      <svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      Fuze
+    </span>
+    <span id="connection-status" class="connection">Checking&hellip;</span>
+    <button type="button" id="settings-link" class="icon-btn" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+    </button>
+  </header>
 
-  <div id="main-form">
-    <form id="bookmark-form">
-      <div class="form-group">
-        <label for="url">URL</label>
-        <input type="url" id="url" readonly>
+  <main>
+    <form id="bookmark-form" hidden>
+      <div class="page">
+        <img id="page-icon" class="favicon" alt="" width="16" height="16" hidden>
+        <span id="page-host" class="host"></span>
       </div>
-      <div class="form-group">
-        <label for="title">Title</label>
-        <input type="text" id="title">
-      </div>
-      <div class="form-group">
-        <label for="description">Description (optional)</label>
-        <textarea id="description" placeholder="Add a short description..."></textarea>
-      </div>
-      <div class="form-group">
-        <label for="tags">Tags (comma separated)</label>
-        <input type="text" id="tags" placeholder="tag1, tag2, tag3">
-      </div>
-      <button type="submit" id="save-btn" class="btn">Save to Fuze</button>
+
+      <label for="title">Title</label>
+      <input type="text" id="title" autocomplete="off" spellcheck="false">
+
+      <label for="description">Notes <span class="optional">optional</span></label>
+      <textarea id="description" rows="3" placeholder="Why you're saving it, in your own words"></textarea>
+
+      <label for="tags">Tags <span class="optional">comma separated</span></label>
+      <input type="text" id="tags" autocomplete="off" placeholder="postgres, interview prep">
+
+      <button type="submit" id="save-btn" class="btn primary">Save to Fuze</button>
+      <p class="kbd-hint"><kbd id="save-key">Ctrl</kbd> + <kbd>Enter</kbd> saves from any field</p>
+      <p id="status-message" class="status" role="status" aria-live="polite"></p>
     </form>
 
-    <div id="status-message" class="status" role="status"></div>
-
-    <div class="form-footer">
-      <span id="connection-status">Checking...</span>
-      <a href="#" id="settings-link" class="settings-link">Settings</a>
-    </div>
-
-    <div id="auth-prompt" class="auth-prompt" hidden>
-      <div class="auth-prompt-content">
-        <div class="auth-prompt-header">
-          <h3>Connect to Fuze</h3>
-          <p id="auth-prompt-text">Sign in on the Fuze website with Google or email. The extension connects by itself.</p>
-        </div>
-        <div class="auth-prompt-actions">
-          <button id="login-redirect-btn" class="btn">Sign in to Fuze</button>
-        </div>
-        <div class="auth-prompt-footer">
-          <span>New to Fuze?</span> <a href="#" id="signup-link">Create an account</a>
-          <span class="sep" aria-hidden="true">&middot;</span>
-          <a href="#" id="extension-settings-link">Use email</a>
-        </div>
+    <section id="saved" class="panel" hidden>
+      <svg class="panel-icon ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      <h2 id="saved-title">Saved to Fuze</h2>
+      <p id="saved-detail" class="hint"></p>
+      <div class="row">
+        <button type="button" id="open-fuze" class="btn primary">Open in Fuze</button>
+        <button type="button" id="done-btn" class="btn">Done</button>
       </div>
-    </div>
-  </div>
+    </section>
+
+    <section id="unsupported" class="panel" hidden>
+      <h2>This page can't be saved</h2>
+      <p class="hint">Fuze saves web pages, the ones whose address starts with http or https. Browser pages, files
+        and the Chrome Web Store can't be saved.</p>
+    </section>
+
+    <section id="auth-prompt" class="panel" hidden>
+      <h2>Connect to Fuze</h2>
+      <p id="auth-prompt-text" class="hint">Sign in on the Fuze website with Google or email. The extension connects by itself.</p>
+      <button type="button" id="login-redirect-btn" class="btn primary">Sign in to Fuze</button>
+      <p class="links">
+        New to Fuze? <a href="#" id="signup-link">Create an account</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="#" id="extension-settings-link">Sign in with email here</a>
+      </p>
+    </section>
+  </main>
 
   <script src="../lib/config.js"></script>
   <script src="popup.js"></script>

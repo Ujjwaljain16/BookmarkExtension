@@ -1,0 +1,162 @@
+/* The web app's colours and type (frontend/src/index.css), so the extension looks like the same product.
+   Instrument Sans is used when installed; the extension does not fetch web fonts. */
+:root {
+  color-scheme: light dark;
+  --canvas: #F7F8FA;
+  --rail: #EEF1F5;
+  --field: #FFFFFF;
+  --ink: #121820;
+  --muted: #4A5361;
+  --faint: #5F6978;
+  --rule: #DDE2E8;
+  --rule-strong: #848E9C;
+  --accent: #2244B0;
+  --accent-hover: #1B3893;
+  --on-accent: #FFFFFF;
+  --accent-wash: #E6ECFB;
+  --danger: #B3261E;
+  --danger-wash: #FBEAE8;
+  --ok: #1B7F4B;
+  --warn: #8A5300;
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0F1217;
+    --rail: #151A21;
+    --field: #191F27;
+    --ink: #E6EAF0;
+    --muted: #AAB3C0;
+    --faint: #8F99A8;
+    --rule: #262D37;
+    --rule-strong: #6B7584;
+    --accent: #8EA8FF;
+    --accent-hover: #AFC1FF;
+    --on-accent: #0B1020;
+    --accent-wash: #1A2340;
+    --danger: #FF8A80;
+    --danger-wash: #3A1A19;
+    --ok: #6FD39C;
+    --warn: #E9B45A;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2 {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+label {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+input[type="text"], input[type="url"], input[type="email"], input[type="password"], textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--faint);
+}
+
+input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+.btn, button:not(.icon-btn) {
+  padding: 7px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn:hover, button:not(.icon-btn):hover {
+  background: var(--rail);
+}
+
+.btn.primary, button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn.primary:hover, button.primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+button:disabled, button:disabled:hover {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.status {
+  margin: 8px 0 0;
+  min-height: 20px;
+  color: var(--muted);
+}
+
+.status:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+.status.error {
+  color: var(--danger);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, button, input, textarea {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+}
