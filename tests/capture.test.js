@@ -266,6 +266,17 @@ test("the previous video's transcript is not taken for this one's", async () => 
   assert.equal(page.opened, 1);
 });
 
+test('in a tab nobody looks at, the button is waited for', async () => {
+  const { doc, page } = videoPage({ lines: LINES });
+  const { querySelector } = doc;
+  let looks = 0;
+  doc.querySelector = (sel) => (sel.includes('transcript-section') && (looks += 1) < 4 ? null : querySelector(sel));
+  assert.equal(await capture.videoTranscript(doc, VIDEO), '');
+  doc.visibilityState = 'hidden';
+  assert.equal(await capture.videoTranscript(doc, VIDEO), SAID);
+  assert.equal(page.opened, 1);
+});
+
 test('the transcript is dropped when the page moved on to another video meanwhile', async () => {
   const loc = { ...VIDEO };
   const { doc } = videoPage({ lines: LINES, onRead: () => { loc.href = 'https://www.youtube.com/watch?v=another'; } });
