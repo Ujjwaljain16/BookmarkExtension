@@ -196,3 +196,91 @@ test('a very long topic is cut to what the server accepts', () => {
   const doc = fakeDoc({ body: el(post), og: 'x'.repeat(900), parts: { [LD]: [ld(postData(post))] } });
   assert.equal(capture.capturePage(doc, { href: 'https://e.com/p' }).title.length, 500);
 });
+
+// ---- the transcript of a YouTube video ----
+
+const VIDEO = { href: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', hostname: 'www.youtube.com', pathname: '/watch' };
+
+function videoPage({ lines, open = false, button = true, onRead = () => {} }) {
+  const page = { opened: 0, closed: 0, shown: open, videoId: () => 'dQw4w9WgXcQ' };
+  const panel = { querySelector: () => ({ click: () => { page.closed += 1; page.shown = false; } }) };
+  const segments = lines.map(([at, spoken, said]) => ({
+    innerText: `${at}\n${spoken}\n${said}`,
+    querySelector: () => ({ innerText: spoken }),
+    closest: () => panel,
+  }));
+  const doc = fakeDoc({ body: el('Home Shorts comment comment'), title: 'Git in an hour - YouTube' });
+  const { querySelector, querySelectorAll } = doc;
+  doc.querySelectorAll = (sel) => {
+    if (!sel.includes('transcript-segment')) return querySelectorAll(sel);
+    onRead();
+    return page.shown ? segments : [];
+  };
+  doc.querySelector = (sel) => {
+    if (sel === 'ytd-watch-flexy') return { getAttribute: () => page.videoId() };
+    if (!sel.includes('transcript-section')) return querySelector(sel);
+    return button ? { click: () => { page.opened += 1; page.shown = true; } } : null;
+  };
+  return { doc, page };
+}
+
+const LINES = [
+  ['0:00', '0 seconds', 'welcome back'], ['0:08', '8 सेकंड', 'today we lose a commit'],
+  ['1:02', '1 minute, 2 seconds', 'and get it back'], ['1:00:05', '1 hour, 5 seconds', 'bye'],
+];
+const SAID = '0:00 welcome back today we lose a commit\n1:02 and get it back\n1:00:05 bye';
+
+test('a video is sent as its transcript, and its panel is closed again', async () => {
+  const { doc, page } = videoPage({ lines: LINES });
+  const { captured } = await capture.captureWithTranscript(doc, VIDEO);
+  assert.equal(captured.transcript, SAID);
+  assert.equal(captured.text, 'Git in an hour - YouTube');
+  assert.equal(captured.html, undefined);
+  assert.deepEqual([page.opened, page.closed], [1, 1]);
+});
+
+test('a transcript the user had open stays open', async () => {
+  const { doc, page } = videoPage({ lines: LINES, open: true });
+  assert.equal(await capture.videoTranscript(doc, VIDEO), SAID);
+  assert.deepEqual([page.opened, page.closed], [0, 0]);
+});
+
+test('a video without a transcript is captured as before', async () => {
+  const { doc } = videoPage({ lines: [], button: false });
+  const { captured } = await capture.captureWithTranscript(doc, VIDEO);
+  assert.equal(captured.transcript, undefined);
+  assert.equal(captured.text, 'Home Shorts comment comment');
+});
+
+test("the previous video's transcript is not taken for this one's", async () => {
+  const { doc, page } = videoPage({ lines: LINES, open: true });
+  let looks = 0;
+  page.videoId = () => {
+    looks += 1;
+    if (looks < 3) return 'previousone';
+    page.shown = false; // YouTube clears the old transcript at the moment it shows the new video
+    page.videoId = () => 'dQw4w9WgXcQ';
+    return 'dQw4w9WgXcQ';
+  };
+  assert.equal(await capture.videoTranscript(doc, VIDEO), SAID);
+  assert.equal(page.opened, 1);
+});
+
+test('in a tab nobody looks at, the button is waited for', async () => {
+  const { doc, page } = videoPage({ lines: LINES });
+  const { querySelector } = doc;
+  let looks = 0;
+  doc.querySelector = (sel) => (sel.includes('transcript-section') && (looks += 1) < 4 ? null : querySelector(sel));
+  assert.equal(await capture.videoTranscript(doc, VIDEO), '');
+  doc.visibilityState = 'hidden';
+  assert.equal(await capture.videoTranscript(doc, VIDEO), SAID);
+  assert.equal(page.opened, 1);
+});
+
+test('the transcript is dropped when the page moved on to another video meanwhile', async () => {
+  const loc = { ...VIDEO };
+  const { doc } = videoPage({ lines: LINES, onRead: () => { loc.href = 'https://www.youtube.com/watch?v=another'; } });
+  loc.href = VIDEO.href;
+  const pending = capture.videoTranscript(doc, loc);
+  assert.equal(await pending, '');
+});

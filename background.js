@@ -63,6 +63,9 @@ const tokenStore = {
 // the token, and keeps the new pair for 60 s for a client that asks again with the old one. This
 // alarm wakes the worker after 30 s (Chrome's minimum) to ask again, so the session survives.
 const REFRESH_RETRY_ALARM = 'fuze-refresh-retry';
+const TRANSCRIPTS_ALARM = 'fuze-transcripts';
+const TRANSCRIPTS_EVERY_MINUTES = 30;
+const VIDEO_LOAD_MS = 30 * 1000;
 // How long the popup keeps explaining a failed hand-off from the website.
 const HANDOFF_MEMORY_MS = 15 * 60 * 1000;
 
@@ -76,6 +79,7 @@ const session = createSession({
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === TRANSCRIPTS_ALARM) fetchTranscripts().catch((error) => logError('transcripts', error));
   if (alarm.name !== REFRESH_RETRY_ALARM) return;
   session.isSignedIn()
     .then((signedIn) => (signedIn ? session.refresh() : null))
@@ -406,6 +410,75 @@ chrome.bookmarks.onRemoved.addListener((id, removeInfo) => {
   })().catch((error) => notify('Could not remove from Fuze', describeError(error)));
 });
 
+// --- transcripts of videos saved elsewhere ----------------------------------------------------
+
+// Opt-in from the options page, which asks for access to YouTube. A video shared from a phone waits on the server:
+// YouTube shows its transcript to a browser only. It is opened in a muted background tab and read there.
+async function scheduleTranscripts() {
+  const { phoneTranscripts } = await chrome.storage.local.get('phoneTranscripts');
+  if (!phoneTranscripts) await chrome.alarms.clear(TRANSCRIPTS_ALARM);
+  else if (!(await chrome.alarms.get(TRANSCRIPTS_ALARM))) {
+    await chrome.alarms.create(TRANSCRIPTS_ALARM, { delayInMinutes: 1, periodInMinutes: TRANSCRIPTS_EVERY_MINUTES });
+  }
+}
+
+function resyncTranscripts() {
+  scheduleTranscripts().catch((error) => logError('transcripts schedule', error));
+}
+
+async function closeTranscriptTab() {
+  const { transcriptTab } = await chrome.storage.session.get('transcriptTab');
+  if (transcriptTab === undefined) return;
+  await chrome.storage.session.remove('transcriptTab');
+  await chrome.tabs.remove(transcriptTab).catch(() => {}); // the user closed it
+}
+
+/** The transcript of a video, '' when its page shows none, null when the page could not be read. */
+async function readTranscript(videoId) {
+  const tab = await chrome.tabs.create({ url: `https://www.youtube.com/watch?v=${videoId}`, active: false });
+  await chrome.storage.session.set({ transcriptTab: tab.id });
+  try {
+    await chrome.tabs.update(tab.id, { muted: true });
+    const until = Date.now() + VIDEO_LOAD_MS;
+    while ((await chrome.tabs.get(tab.id)).status !== 'complete') {
+      if (Date.now() > until) return null;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['lib/capture.js'] });
+    const page = injection && injection.result;
+    return page && page.captured ? page.captured.transcript || '' : null;
+  } catch (error) {
+    logError('transcript', error); // closed by the user, or an error page: another round tries again
+    return null;
+  } finally {
+    await closeTranscriptTab();
+  }
+}
+
+async function fetchTranscripts() {
+  const { phoneTranscripts } = await chrome.storage.local.get('phoneTranscripts');
+  if (!phoneTranscripts || !(await session.isSignedIn())) return;
+  if (!(await chrome.permissions.contains({ origins: [FuzeConfig.YOUTUBE_PERMISSION] }))) return;
+  await closeTranscriptTab(); // left open when Chrome stopped this worker
+  const { videos } = await session.apiJson('/api/bookmarks/videos-for-browser');
+  for (const { id, video_id: videoId } of videos) {
+    if (!/^[\w-]{11}$/.test(videoId)) continue;
+    const transcript = await readTranscript(videoId);
+    if (transcript === null) continue;
+    try {
+      await session.apiJson(`/api/bookmarks/${encodeURIComponent(id)}/transcript`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcript }),
+      });
+    } catch (error) {
+      logError('transcript not taken', error); // deleted meanwhile, perhaps: the other videos still count
+    }
+  }
+}
+
+chrome.runtime.onStartup.addListener(resyncTranscripts);
+
 // --- sign-in bridge on previews / local dev servers -------------------------------------------
 
 // Opt-in from the options page, which asks for the host permission. Keep the registered scripts
@@ -440,6 +513,7 @@ function resyncBridges() {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if ('allowPreviews' in changes || 'allowLocalhost' in changes) resyncBridges();
+  if ('phoneTranscripts' in changes) resyncTranscripts();
   if ('apiBaseOverride' in changes) {
     // A session belongs to the server that issued it.
     tokenStore.clear().then(() => broadcast({ action: 'authChanged', signedIn: false }));
@@ -473,6 +547,7 @@ async function migrateLegacySettings() {
 chrome.runtime.onInstalled.addListener(() => {
   migrateLegacySettings().catch((error) => logError('settings migration', error));
   resyncBridges();
+  resyncTranscripts();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'save-page', title: 'Save page to Fuze', contexts: ['page'] });
     chrome.contextMenus.create({ id: 'save-link', title: 'Save link to Fuze', contexts: ['link'] });

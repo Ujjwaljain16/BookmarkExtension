@@ -10,6 +10,10 @@ Chrome bookmarks, and import existing ones.
 - **Page capture**: when you save the page you are on, the extension sends its rendered text
   (and a cleaned copy of the main content) with the save, so pages behind a login or built by
   scripts are searchable. Only on an explicit save; can be turned off in the options.
+- **YouTube transcripts**: when you save a video that has one, the transcript YouTube shows in your browser is sent
+  instead of the comments around it. Its panel opens for a moment while saving.
+- **Transcripts for phone saves** (off by default, options page): while Chrome is open, YouTube videos you saved from
+  your phone are opened one by one in a muted background tab, and their transcripts are sent to Fuze.
 - **Auto-sync**: new Chrome bookmarks are saved to Fuze; removing one deletes it from Fuze again,
   unless another Chrome bookmark still points at the page. Only bookmarks that auto-sync itself
   created are deleted; pages saved in Fuze any other way stay.

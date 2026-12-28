@@ -66,25 +66,27 @@ document.getElementById('reset-api').addEventListener('click', async () => {
 // --- signing in from preview deployments and local dev servers ---
 
 const webStatus = document.getElementById('web-status');
+const transcriptsStatus = document.getElementById('transcripts-status');
 
 async function loadWebOrigins() {
   document.getElementById('web-origin').textContent = FuzeConfig.FUZE_WEB_ORIGIN;
   document.getElementById('localhost-row').hidden = !FuzeConfig.DEV_BUILD;
-  const { allowPreviews, allowLocalhost } = await chrome.storage.local.get(['allowPreviews', 'allowLocalhost']);
+  const { allowPreviews, allowLocalhost, phoneTranscripts } = await chrome.storage.local.get(['allowPreviews', 'allowLocalhost', 'phoneTranscripts']);
   document.getElementById('allow-previews').checked = !!allowPreviews;
   document.getElementById('allow-localhost').checked = !!allowLocalhost;
+  document.getElementById('phone-transcripts').checked = !!phoneTranscripts;
 }
 
-// The service worker registers or removes the bridge when these settings change.
-function bindOriginToggle(id, key, origins) {
+// The service worker acts when these settings change.
+function bindOriginToggle(id, key, origins, status = webStatus) {
   const box = document.getElementById(id);
   box.addEventListener('change', async () => {
-    webStatus.textContent = '';
+    status.textContent = '';
     if (box.checked) {
       const granted = await chrome.permissions.request({ origins });
       if (!granted) {
         box.checked = false;
-        webStatus.textContent = 'Permission not granted.';
+        status.textContent = 'Permission not granted.';
         return;
       }
       await chrome.storage.local.set({ [key]: true });
@@ -97,6 +99,7 @@ function bindOriginToggle(id, key, origins) {
 
 bindOriginToggle('allow-previews', 'allowPreviews', [FuzeConfig.PREVIEW_PERMISSION]);
 bindOriginToggle('allow-localhost', 'allowLocalhost', FuzeConfig.DEV_PERMISSIONS);
+bindOriginToggle('phone-transcripts', 'phoneTranscripts', [FuzeConfig.YOUTUBE_PERMISSION], transcriptsStatus);
 
 // --- account (all API calls go through the service worker) ---
 
