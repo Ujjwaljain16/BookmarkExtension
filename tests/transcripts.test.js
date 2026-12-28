@@ -116,6 +116,28 @@ test('a tab left open when Chrome stopped the worker is closed', async () => {
   assert.deepEqual(worker.tabs.closed, [77]);
 });
 
+test('turning it on asks for videos at once, and turning it off does not', async () => {
+  const worker = startWorker({ read: page('0:00 hi') });
+  await worker.changed();
+  assert.deepEqual(worker.sent.map((request) => request[1]), ['/api/bookmarks/videos-for-browser', '/api/bookmarks/5/transcript']);
+  worker.local.phoneTranscripts = false;
+  await worker.changed();
+  assert.equal(worker.sent.length, 2);
+});
+
+test('a check that is due while another runs does not close its tab', async () => {
+  let finish;
+  const worker = startWorker({ read: () => new Promise((resolve) => { finish = resolve; }) });
+  await worker.changed();
+  await worker.ring();
+  assert.deepEqual([worker.tabs.opened.length, worker.tabs.closed], [1, []]);
+  finish({ captured: { text: 'Git', transcript: '0:00 hi' } });
+  await worker.ring();
+  assert.deepEqual(worker.sent.filter(([method]) => method === 'PUT').length, 1);
+  await worker.ring();
+  assert.equal(worker.tabs.opened.length, 2);
+});
+
 test('the half-hourly check follows the setting', async () => {
   const worker = startWorker();
   await worker.startup();

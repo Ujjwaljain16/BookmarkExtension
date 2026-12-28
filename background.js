@@ -455,7 +455,15 @@ async function readTranscript(videoId) {
   }
 }
 
-async function fetchTranscripts() {
+let fetchingTranscripts = null;
+
+// A second round would close the tab that the first one is reading.
+function fetchTranscripts() {
+  fetchingTranscripts ??= fetchWaitingTranscripts().finally(() => { fetchingTranscripts = null; });
+  return fetchingTranscripts;
+}
+
+async function fetchWaitingTranscripts() {
   const { phoneTranscripts } = await chrome.storage.local.get('phoneTranscripts');
   if (!phoneTranscripts || !(await session.isSignedIn())) return;
   if (!(await chrome.permissions.contains({ origins: [FuzeConfig.YOUTUBE_PERMISSION] }))) return;
@@ -513,7 +521,11 @@ function resyncBridges() {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if ('allowPreviews' in changes || 'allowLocalhost' in changes) resyncBridges();
-  if ('phoneTranscripts' in changes) resyncTranscripts();
+  if ('phoneTranscripts' in changes) {
+    resyncTranscripts();
+    // Asking is what tells Fuze to keep new videos for this browser, so don't leave it to the first alarm.
+    fetchTranscripts().catch((error) => logError('transcripts', error));
+  }
   if ('apiBaseOverride' in changes) {
     // A session belongs to the server that issued it.
     tokenStore.clear().then(() => broadcast({ action: 'authChanged', signedIn: false }));
